@@ -1,0 +1,31 @@
+# Alpine eReader OS - Samsung Galaxy J2 Core
+# Kernel config fragment: console, RFKill framework, and pstore core.
+#
+# Apply AFTER j2corelte_01_defconfig with the kernel's merge_config.sh,
+# then run olddefconfig and verify the resulting .config.
+#
+# IMPORTANT:
+# - This fragment is a first-pass candidate, not yet validated against the
+#   exact Samsung Kernel.tar.gz used by the workflow.
+# - PSTORE_RAM / ramoops is intentionally NOT enabled here. The supplied
+#   stock DT container has no "ramoops" node; a reserved-memory region and
+#   its address/size must be designed and validated before enabling a RAM
+#   pstore backend.
+# - A serial console also requires a working UART, correct console device,
+#   and bootargs. Enabling Kconfig alone does not guarantee visible output.
+
+# General kernel logging
+CONFIG_PRINTK=y
+CONFIG_PRINTK_TIME=y
+
+# Samsung/Exynos UART console driver
+CONFIG_SERIAL_SAMSUNG=y
+CONFIG_SERIAL_SAMSUNG_CONSOLE=y
+
+# RFKill core framework (hardware-specific RFKill drivers remain separate)
+CONFIG_RFKILL=y
+
+# Persistent storage framework and log frontends
+CONFIG_PSTORE=y
+CONFIG_PSTORE_CONSOLE=y
+CONFIG_PSTORE_PMSG=y
