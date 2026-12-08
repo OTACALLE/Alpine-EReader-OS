@@ -133,6 +133,53 @@ jobs:
             j2corelte_01_defconfig \
             2>&1 | tee build-artifacts/configure.log
 
+      - name: Merge eReader kernel config fragment and verify options
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          fragment="$GITHUB_WORKSPACE/devices/samsung-j2core/ereader_fragment"
+          merge_script="$KERNEL_ROOT/scripts/kconfig/merge_config.sh"
+
+          test -s "$fragment"
+          test -x "$merge_script" || test -f "$merge_script"
+
+          "$merge_script" -m -O "$KERNEL_ROOT" \
+            "$KERNEL_ROOT/.config" \
+            "$fragment" \
+            2>&1 | tee build-artifacts/merge-config.log
+
+          make -C "$KERNEL_ROOT" \
+            ARCH=arm64 \
+            CROSS_COMPILE="$CROSS_COMPILE" \
+            HOSTCFLAGS=-fcommon \
+            olddefconfig \
+            2>&1 | tee build-artifacts/olddefconfig.log
+
+          required_options=(
+            CONFIG_PRINTK
+            CONFIG_PRINTK_TIME
+            CONFIG_SERIAL_SAMSUNG
+            CONFIG_SERIAL_SAMSUNG_CONSOLE
+            CONFIG_RFKILL
+            CONFIG_PSTORE
+            CONFIG_PSTORE_CONSOLE
+            CONFIG_PSTORE_PMSG
+          )
+
+          : > build-artifacts/ereader-config-verification.txt
+
+          for option in "${required_options[@]}"; do
+            if ! grep -qx "${option}=y" "$KERNEL_ROOT/.config"; then
+              actual="$(grep -E "^${option}=" "$KERNEL_ROOT/.config" || true)"
+              echo "::error::Required option ${option}=y was not enabled. Found: ${actual:-unset}"
+              exit 1
+            fi
+            echo "${option}=y" | tee -a build-artifacts/ereader-config-verification.txt
+          done
+
+          cp "$KERNEL_ROOT/.config" build-artifacts/kernel.config
+
       - name: Compile kernel image and device trees
         shell: bash
         run: |
